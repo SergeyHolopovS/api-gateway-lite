@@ -52,7 +52,7 @@ class RouteUseCase(private val routes: ManagementRouteRepository, private val se
         if (!input.path.startsWith('/') || ('*' in input.path &&
                     (!input.path.endsWith("/**") || '*' in input.path.dropLast(3))))
             throw ManagementFailure(400, "Invalid route path")
-        if (routes.list().any { it.id != currentId && it.path == input.path && it.methods.any(input.methods::contains) })
+        if (routes.hasConflict(input.path, input.methods, currentId))
             throw ManagementFailure(409, "Route path and method already exist")
     }
 
