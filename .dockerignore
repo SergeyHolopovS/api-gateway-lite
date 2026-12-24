@@ -1,0 +1,9 @@
+.git
+.gradle
+.idea
+.env
+build
+out
+*.iml
+README.md
+HELP.md
