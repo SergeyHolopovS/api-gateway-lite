@@ -8,4 +8,5 @@ import java.util.UUID
 interface ManagedRoutes : JpaRepository<RouteJpaEntity, UUID> {
     fun existsByServiceId(serviceId: UUID): Boolean
     fun findByServiceId(serviceId: UUID): List<RouteJpaEntity>
+    fun findByPath(path: String): List<RouteJpaEntity>
 }
