@@ -5,6 +5,7 @@ import com.apigatewaylite.backend.management.domain.repository.ManagementService
 import com.apigatewaylite.backend.management.infrastructure.web.dto.request.RouteInput
 import com.apigatewaylite.backend.route.domain.model.HttpMethod
 import com.apigatewaylite.backend.route.domain.model.Route
+import com.apigatewaylite.backend.route.domain.repository.RouteRefreshScheduler
 import com.apigatewaylite.backend.share.ManagementFailure
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -20,7 +21,8 @@ class RouteUseCaseTest {
     private val routes = InMemoryManagementRouteRepository()
     private val services = Mockito.mock(ManagementServiceRepository::class.java)
     private val keys = Mockito.mock(ManagementKeyRepository::class.java)
-    private val useCase = RouteUseCase(routes, services, keys)
+    private val refresh = Mockito.mock(RouteRefreshScheduler::class.java)
+    private val useCase = RouteUseCase(routes, services, keys, refresh)
     private val serviceId = UUID.randomUUID()
 
     private fun input() = RouteInput(serviceId, "/api/users/**", setOf(HttpMethod.GET), true, true, 100, true)

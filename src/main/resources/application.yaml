@@ -1,3 +1,7 @@
 spring:
   application:
     name: backend
+
+gateway:
+  routes:
+    refresh-interval-ms: 30000
