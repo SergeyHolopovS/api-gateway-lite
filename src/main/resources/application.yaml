@@ -5,3 +5,9 @@ spring:
 gateway:
   routes:
     refresh-interval-ms: 30000
+  proxy:
+    # Comma-separated CIDRs of trusted upstream addresses. Empty means deny all.
+    allowed-cidrs: ${GATEWAY_ALLOWED_CIDRS:}
+    connect-timeout-ms: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+    response-timeout-ms: ${GATEWAY_RESPONSE_TIMEOUT_MS:10000}
+    max-request-bytes: ${GATEWAY_MAX_REQUEST_BYTES:1048576}

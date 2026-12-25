@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = ["ADMIN_USERNAME=admin", "ADMIN_PASSWORD=testpass", "spring.jpa.hibernate.ddl-auto=validate"])
+    properties = ["ADMIN_USERNAME=admin", "ADMIN_PASSWORD=testpass", "spring.jpa.hibernate.ddl-auto=validate", "gateway.proxy.allowed-cidrs=127.0.0.0/8"])
 class GatewayProxyIntegrationTest(@Value("\${local.server.port}") private val port: Int) {
     private val client = HttpClient.newHttpClient()
     private lateinit var upstream: HttpServer

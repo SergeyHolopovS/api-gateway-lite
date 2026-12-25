@@ -39,6 +39,7 @@ dependencies {
 
 	// API Gateway
 	implementation("org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc")
+	implementation("org.apache.httpcomponents.client5:httpclient5")
 
 	// Security
 	implementation("org.springframework.boot:spring-boot-starter-security")
