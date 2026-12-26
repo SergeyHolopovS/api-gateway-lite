@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.validation.Valid
+import org.springframework.security.web.csrf.CsrfToken
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.web.bind.annotation.*
@@ -34,6 +35,10 @@ class ManagementController(
     private val metricsUseCase: MetricsUseCase,
     private val healthUseCase: HealthUseCase,
 ) {
+    @GetMapping("/csrf")
+    fun csrf(@RequestAttribute(name = "_csrf") token: CsrfToken) =
+        mapOf("headerName" to token.headerName, "token" to token.token)
+
     @GetMapping("/services")
     fun services() = serviceUseCase.list()
 

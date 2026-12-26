@@ -2,7 +2,19 @@ spring:
   application:
     name: backend
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+
 gateway:
+  management:
+    allowed-origins: ${MANAGEMENT_ALLOWED_ORIGINS:}
   routes:
     refresh-interval-ms: 30000
   proxy:
