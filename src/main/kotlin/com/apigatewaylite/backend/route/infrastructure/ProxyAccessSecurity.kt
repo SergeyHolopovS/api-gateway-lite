@@ -26,13 +26,13 @@ class ProxyAccessSecurity {
     @Bean
     @Order(2)
     fun proxyChain(http: HttpSecurity, store: RouteSnapshotStore, keys: ManagedKeys,
-                   keyRoutes: ManagedKeyRoutes): SecurityFilterChain = http
+                   keyRoutes: ManagedKeyRoutes, rateLimiter: FixedWindowRateLimiter): SecurityFilterChain = http
         .csrf { it.disable() }
         .cors { it.disable() }
         .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
         .httpBasic { it.disable() }
         .formLogin { it.disable() }
-        .addFilterBefore(apiKeyFilter(store, keys, keyRoutes), AnonymousAuthenticationFilter::class.java)
+        .addFilterBefore(apiKeyFilter(store, keys, keyRoutes, rateLimiter), AnonymousAuthenticationFilter::class.java)
         .authorizeHttpRequests { it.anyRequest().permitAll() }
         .exceptionHandling {
             it.authenticationEntryPoint { request, response, _ ->
@@ -44,7 +44,8 @@ class ProxyAccessSecurity {
         }
         .build()
 
-    private fun apiKeyFilter(store: RouteSnapshotStore, keys: ManagedKeys, keyRoutes: ManagedKeyRoutes) =
+    private fun apiKeyFilter(store: RouteSnapshotStore, keys: ManagedKeys, keyRoutes: ManagedKeyRoutes,
+                             rateLimiter: FixedWindowRateLimiter) =
         object : OncePerRequestFilter() {
             override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
                 val path = PathContainer.parsePath(request.requestURI.removePrefix(request.contextPath))
@@ -52,28 +53,45 @@ class ProxyAccessSecurity {
                     request.method in it.methods.map { method -> method.name } &&
                         PathPatternParser.defaultInstance.parse(it.path).matches(path)
                 }
-                if (route == null || !route.authRequired) {
+                if (route == null) {
                     chain.doFilter(request, response)
                     return
                 }
-                val secret = request.getHeader("X-Api-Key")
-                if (secret.isNullOrBlank()) {
-                    SecurityProblemWriter.write(request, response, 401, "Unauthorized", basicChallenge = false)
-                    return
+                var identity = "ip:${request.remoteAddr}"
+                if (route.authRequired) {
+                    val secret = request.getHeader("X-Api-Key")
+                    if (secret.isNullOrBlank()) {
+                        SecurityProblemWriter.write(request, response, 401, "Unauthorized", basicChallenge = false)
+                        return
+                    }
+                    val hash = MessageDigest.getInstance("SHA-256").digest(secret.toByteArray(Charsets.UTF_8))
+                        .joinToString("") { "%02x".format(it) }
+                    val key = keys.findByKeyHash(hash)
+                    if (key == null || !key.active || key.expiresAt?.isAfter(Instant.now()) == false) {
+                        SecurityProblemWriter.write(request, response, 401, "Unauthorized", basicChallenge = false)
+                        return
+                    }
+                    if (!keyRoutes.existsByIdApiKeyIdAndIdRouteId(key.id, route.id)) {
+                        SecurityProblemWriter.write(request, response, 403, "Forbidden", basicChallenge = false)
+                        return
+                    }
+                    identity = "key:${key.id}"
+                    SecurityContextHolder.getContext().authentication =
+                        UsernamePasswordAuthenticationToken(key.id.toString(), null, emptyList())
                 }
-                val hash = MessageDigest.getInstance("SHA-256").digest(secret.toByteArray(Charsets.UTF_8))
-                    .joinToString("") { "%02x".format(it) }
-                val key = keys.findByKeyHash(hash)
-                if (key == null || !key.active || key.expiresAt?.isAfter(Instant.now()) == false) {
-                    SecurityProblemWriter.write(request, response, 401, "Unauthorized", basicChallenge = false)
-                    return
+                route.rateLimit?.let { limit ->
+                    val retryAfter = try {
+                        rateLimiter.retryAfter(route.id, identity, limit)
+                    } catch (_: RuntimeException) {
+                        SecurityProblemWriter.write(request, response, 503, "Rate limiter unavailable", basicChallenge = false)
+                        return
+                    }
+                    if (retryAfter > 0) {
+                        response.setHeader("Retry-After", retryAfter.toString())
+                        SecurityProblemWriter.write(request, response, 429, "Too Many Requests", basicChallenge = false)
+                        return
+                    }
                 }
-                if (!keyRoutes.existsByIdApiKeyIdAndIdRouteId(key.id, route.id)) {
-                    SecurityProblemWriter.write(request, response, 403, "Forbidden", basicChallenge = false)
-                    return
-                }
-                SecurityContextHolder.getContext().authentication =
-                    UsernamePasswordAuthenticationToken(key.id.toString(), null, emptyList())
                 chain.doFilter(request, response)
             }
         }

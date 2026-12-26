@@ -17,6 +17,8 @@ gateway:
     allowed-origins: ${MANAGEMENT_ALLOWED_ORIGINS:}
   routes:
     refresh-interval-ms: 30000
+  rate-limit:
+    window-seconds: ${GATEWAY_RATE_LIMIT_WINDOW_SECONDS:60}
   proxy:
     # Comma-separated CIDRs of trusted upstream addresses. Empty means deny all.
     allowed-cidrs: ${GATEWAY_ALLOWED_CIDRS:}
