@@ -13,11 +13,14 @@ import java.util.UUID
 @Component
 class LogUseCase(private val logs: ManagementLogRepository) {
     @Transactional(readOnly = true)
-    fun get(page: Int, size: Int, routeId: UUID?, statusCode: Int?, from: Instant?, to: Instant?): LogPage {
-        if (page < 0 || size !in 1..100 || (statusCode != null && statusCode !in 100..599))
-            throw ManagementFailure(400, "Invalid pagination or statusCode")
+    fun get(page: Int, size: Int, routeId: UUID?, statusCode: Int?, from: Instant?, to: Instant?,
+            requestId: String?, method: String?): LogPage {
+        if (page < 0 || size !in 1..100 || (statusCode != null && statusCode !in 100..599) ||
+            (requestId != null && runCatching { UUID.fromString(requestId) }.isFailure) ||
+            (method != null && !method.matches(Regex("[A-Z]{1,32}"))))
+            throw ManagementFailure(400, "Invalid log filters or pagination")
         validateRange(from, to)
-        val result = logs.page(page, size, routeId, statusCode, from, to)
+        val result = logs.page(page, size, routeId, statusCode, from, to, requestId, method)
         return LogPage(result.items.map { it.view() }, page, size, result.totalElements, result.totalPages)
     }
 

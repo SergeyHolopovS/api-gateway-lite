@@ -13,6 +13,9 @@ management:
       show-components: never
 
 gateway:
+  logs:
+    retention-days: ${GATEWAY_LOG_RETENTION_DAYS:30}
+    cleanup-cron: "0 0 3 * * *"
   management:
     allowed-origins: ${MANAGEMENT_ALLOWED_ORIGINS:}
   routes:

@@ -91,8 +91,9 @@ class ManagementController(
     @GetMapping("/logs")
     fun logs(@RequestParam(defaultValue = "0") page: Int, @RequestParam(defaultValue = "20") size: Int,
              @RequestParam(required = false) routeId: UUID?, @RequestParam(required = false) statusCode: Int?,
-             @RequestParam(required = false) from: Instant?, @RequestParam(required = false) to: Instant?) =
-        logUseCase.get(page, size, routeId, statusCode, from, to)
+             @RequestParam(required = false) from: Instant?, @RequestParam(required = false) to: Instant?,
+             @RequestParam(required = false) requestId: String?, @RequestParam(required = false) method: String?) =
+        logUseCase.get(page, size, routeId, statusCode, from, to, requestId, method)
 
     @GetMapping("/metrics")
     fun metrics(@RequestParam(required = false) from: Instant?, @RequestParam(required = false) to: Instant?,

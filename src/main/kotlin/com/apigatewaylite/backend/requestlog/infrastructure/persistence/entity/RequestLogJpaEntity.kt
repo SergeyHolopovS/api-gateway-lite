@@ -1,6 +1,5 @@
 package com.apigatewaylite.backend.requestlog.infrastructure.persistence.entity
 
-import com.apigatewaylite.backend.route.domain.model.HttpMethod
 import jakarta.persistence.*
 import java.time.Instant
 import java.util.UUID
@@ -14,9 +13,8 @@ open class RequestLogJpaEntity(
     open var routeId: UUID?,
     @Column(name = "request_id", nullable = false, length = 255)
     open var requestId: String,
-    @Enumerated(EnumType.STRING)
-    @Column(name = "method", nullable = false, length = 10)
-    open var method: HttpMethod,
+    @Column(name = "method", nullable = false, length = 32)
+    open var method: String,
     @Column(name = "path", nullable = false, columnDefinition = "text")
     open var path: String,
     @Column(name = "status_code", nullable = false)

@@ -9,7 +9,6 @@ import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.annotation.Order
-import org.springframework.http.server.PathContainer
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
@@ -17,7 +16,6 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
 import org.springframework.web.filter.OncePerRequestFilter
-import org.springframework.web.util.pattern.PathPatternParser
 import java.security.MessageDigest
 import java.time.Instant
 
@@ -48,11 +46,7 @@ class ProxyAccessSecurity {
                              rateLimiter: FixedWindowRateLimiter) =
         object : OncePerRequestFilter() {
             override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
-                val path = PathContainer.parsePath(request.requestURI.removePrefix(request.contextPath))
-                val route = store.current()?.activeRoutes?.firstOrNull {
-                    request.method in it.methods.map { method -> method.name } &&
-                        PathPatternParser.defaultInstance.parse(it.path).matches(path)
-                }
+                val route = store.match(request)
                 if (route == null) {
                     chain.doFilter(request, response)
                     return
