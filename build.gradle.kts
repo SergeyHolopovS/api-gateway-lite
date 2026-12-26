@@ -65,6 +65,8 @@ dependencies {
 	// Monitoring
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("io.micrometer:micrometer-registry-prometheus")
+	implementation("io.github.resilience4j:resilience4j-circuitbreaker:2.4.0")
+	implementation("io.github.resilience4j:resilience4j-micrometer:2.4.0")
 
 	// Swagger
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.2")

@@ -23,7 +23,9 @@ import java.util.Optional
 @Component
 class RouteSnapshotBuilder(
     private val routes: ManagementRouteRepository,
-    private val services: ManagementServiceRepository
+    private val services: ManagementServiceRepository,
+    private val upstreams: TrustedUpstreams,
+    private val circuitBreakers: UpstreamCircuitBreakers
 ) {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
@@ -32,7 +34,9 @@ class RouteSnapshotBuilder(
 
         val activeRoutes = routes.list()
             .filter { route ->
-                route.enabled && servicesById[route.serviceId]?.enabled == true
+                route.enabled && servicesById[route.serviceId]?.let {
+                    it.enabled && upstreams.isTrusted(it.baseUrl)
+                } == true
             }
             // Более конкретные пути проверяются раньше wildcard-путей.
             .sortedWith(
@@ -55,6 +59,8 @@ class RouteSnapshotBuilder(
             }
 
             gatewayRoute.before(BeforeFilterFunctions.uri(URI.create(service.baseUrl)))
+            val breaker = circuitBreakers.forService(service.id)
+            gatewayRoute.filter { request, next -> breaker.executeSupplier { next.handle(request) } }
             if (route.stripPrefix) {
                 val prefix = route.path.removeSuffix("/**")
                 val segments = prefix.split('/').count { it.isNotEmpty() }
