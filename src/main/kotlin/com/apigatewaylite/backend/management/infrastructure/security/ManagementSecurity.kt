@@ -4,6 +4,7 @@ import com.apigatewaylite.backend.share.SecurityProblemWriter
 import com.apigatewaylite.backend.requestlog.infrastructure.RequestLogRecorder
 import com.apigatewaylite.backend.route.infrastructure.RouteSnapshotStore
 import com.apigatewaylite.backend.route.infrastructure.match
+import io.micrometer.core.instrument.MeterRegistry
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType
 import io.swagger.v3.oas.annotations.security.SecurityScheme
 import jakarta.servlet.FilterChain
@@ -28,6 +29,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 import org.springframework.web.filter.OncePerRequestFilter
 import java.net.InetAddress
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 @Configuration
 @SecurityScheme(name = "managementBasic", type = SecuritySchemeType.HTTP, scheme = "basic")
@@ -82,7 +84,7 @@ class ManagementSecurity {
 
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
-    fun requestIdFilter(store: RouteSnapshotStore, recorder: RequestLogRecorder) = object : OncePerRequestFilter() {
+    fun requestIdFilter(store: RouteSnapshotStore, recorder: RequestLogRecorder, meters: MeterRegistry) = object : OncePerRequestFilter() {
         override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
             val id = UUID.randomUUID().toString()
             request.setAttribute("requestId", id)
@@ -100,8 +102,12 @@ class ManagementSecurity {
                 throw error
             } finally {
                 if (gatewayRequest) {
-                    val elapsed = (System.nanoTime() - started).coerceAtLeast(0) / 1_000_000
-                    recorder.record(id, request.method, route, if (failed && response.status < 400) 500 else response.status, elapsed)
+                    val elapsedNanos = (System.nanoTime() - started).coerceAtLeast(0)
+                    val status = if (failed && response.status < 400) 500 else response.status
+                    recorder.record(id, request.method, route, status, elapsedNanos / 1_000_000)
+                    meters.timer("gateway.requests", "method", request.method.takeIf { it.matches(Regex("[A-Z]{1,32}")) } ?: "OTHER",
+                        "status", status.toString(), "outcome", if (status in 200..399) "success" else "failure")
+                        .record(elapsedNanos, TimeUnit.NANOSECONDS)
                 }
             }
         }
