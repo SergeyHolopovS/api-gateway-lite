@@ -33,7 +33,7 @@ class ProxyAccessSecurity {
         .httpBasic { it.disable() }
         .formLogin { it.disable() }
         .addFilterBefore(apiKeyFilter(store, keys, keyRoutes), AnonymousAuthenticationFilter::class.java)
-        .authorizeHttpRequests { it.anyRequest().authenticated() }
+        .authorizeHttpRequests { it.anyRequest().permitAll() }
         .exceptionHandling {
             it.authenticationEntryPoint { request, response, _ ->
                 SecurityProblemWriter.write(request, response, 401, "Unauthorized", basicChallenge = false)
@@ -52,8 +52,8 @@ class ProxyAccessSecurity {
                     request.method in it.methods.map { method -> method.name } &&
                         PathPatternParser.defaultInstance.parse(it.path).matches(path)
                 }
-                if (route == null) {
-                    SecurityProblemWriter.write(request, response, 403, "Forbidden", basicChallenge = false)
+                if (route == null || !route.authRequired) {
+                    chain.doFilter(request, response)
                     return
                 }
                 val secret = request.getHeader("X-Api-Key")
@@ -64,9 +64,12 @@ class ProxyAccessSecurity {
                 val hash = MessageDigest.getInstance("SHA-256").digest(secret.toByteArray(Charsets.UTF_8))
                     .joinToString("") { "%02x".format(it) }
                 val key = keys.findByKeyHash(hash)
-                if (key == null || !key.active || key.expiresAt?.isAfter(Instant.now()) == false ||
-                    !keyRoutes.existsByIdApiKeyIdAndIdRouteId(key.id, route.id)) {
+                if (key == null || !key.active || key.expiresAt?.isAfter(Instant.now()) == false) {
                     SecurityProblemWriter.write(request, response, 401, "Unauthorized", basicChallenge = false)
+                    return
+                }
+                if (!keyRoutes.existsByIdApiKeyIdAndIdRouteId(key.id, route.id)) {
+                    SecurityProblemWriter.write(request, response, 403, "Forbidden", basicChallenge = false)
                     return
                 }
                 SecurityContextHolder.getContext().authentication =
