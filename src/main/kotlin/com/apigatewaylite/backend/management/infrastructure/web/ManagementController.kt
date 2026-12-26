@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
+import jakarta.servlet.http.HttpServletResponse
 import jakarta.validation.Valid
 import org.springframework.security.web.csrf.CsrfToken
 import org.springframework.http.HttpStatus
@@ -78,7 +79,10 @@ class ManagementController(
 
     @PostMapping("/keys")
     @ResponseStatus(HttpStatus.CREATED)
-    fun createKey(@Valid @RequestBody input: KeyInput) = keyUseCase.create(input)
+    fun createKey(@Valid @RequestBody input: KeyInput, response: HttpServletResponse): CreatedKeyView {
+        response.setHeader("Cache-Control", "no-store")
+        return keyUseCase.create(input)
+    }
 
     @DeleteMapping("/keys/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
