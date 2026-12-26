@@ -1,0 +1,77 @@
+package com.apigatewaylite.backend.route.infrastructure
+
+import com.apigatewaylite.backend.management.infrastructure.persistence.ManagedKeyRoutes
+import com.apigatewaylite.backend.management.infrastructure.persistence.ManagedKeys
+import com.apigatewaylite.backend.share.SecurityProblemWriter
+import jakarta.servlet.FilterChain
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.core.annotation.Order
+import org.springframework.http.server.PathContainer
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.config.http.SessionCreationPolicy
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
+import org.springframework.web.filter.OncePerRequestFilter
+import org.springframework.web.util.pattern.PathPatternParser
+import java.security.MessageDigest
+import java.time.Instant
+
+@Configuration
+class ProxyAccessSecurity {
+    @Bean
+    @Order(2)
+    fun proxyChain(http: HttpSecurity, store: RouteSnapshotStore, keys: ManagedKeys,
+                   keyRoutes: ManagedKeyRoutes): SecurityFilterChain = http
+        .csrf { it.disable() }
+        .cors { it.disable() }
+        .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+        .httpBasic { it.disable() }
+        .formLogin { it.disable() }
+        .addFilterBefore(apiKeyFilter(store, keys, keyRoutes), AnonymousAuthenticationFilter::class.java)
+        .authorizeHttpRequests { it.anyRequest().authenticated() }
+        .exceptionHandling {
+            it.authenticationEntryPoint { request, response, _ ->
+                SecurityProblemWriter.write(request, response, 401, "Unauthorized", basicChallenge = false)
+            }
+            it.accessDeniedHandler { request, response, _ ->
+                SecurityProblemWriter.write(request, response, 403, "Forbidden", basicChallenge = false)
+            }
+        }
+        .build()
+
+    private fun apiKeyFilter(store: RouteSnapshotStore, keys: ManagedKeys, keyRoutes: ManagedKeyRoutes) =
+        object : OncePerRequestFilter() {
+            override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
+                val path = PathContainer.parsePath(request.requestURI.removePrefix(request.contextPath))
+                val route = store.current()?.activeRoutes?.firstOrNull {
+                    request.method in it.methods.map { method -> method.name } &&
+                        PathPatternParser.defaultInstance.parse(it.path).matches(path)
+                }
+                if (route == null) {
+                    SecurityProblemWriter.write(request, response, 403, "Forbidden", basicChallenge = false)
+                    return
+                }
+                val secret = request.getHeader("X-Api-Key")
+                if (secret.isNullOrBlank()) {
+                    SecurityProblemWriter.write(request, response, 401, "Unauthorized", basicChallenge = false)
+                    return
+                }
+                val hash = MessageDigest.getInstance("SHA-256").digest(secret.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+                val key = keys.findByKeyHash(hash)
+                if (key == null || !key.active || key.expiresAt?.isAfter(Instant.now()) == false ||
+                    !keyRoutes.existsByIdApiKeyIdAndIdRouteId(key.id, route.id)) {
+                    SecurityProblemWriter.write(request, response, 401, "Unauthorized", basicChallenge = false)
+                    return
+                }
+                SecurityContextHolder.getContext().authentication =
+                    UsernamePasswordAuthenticationToken(key.id.toString(), null, emptyList())
+                chain.doFilter(request, response)
+            }
+        }
+}

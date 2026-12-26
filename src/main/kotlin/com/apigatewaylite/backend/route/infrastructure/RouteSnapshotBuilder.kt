@@ -70,7 +70,7 @@ class RouteSnapshotBuilder(
                 combined.build()
             }
 
-        return RouteSnapshot(router, Instant.now())
+        return RouteSnapshot(router, Instant.now(), activeRoutes)
     }
 
 }

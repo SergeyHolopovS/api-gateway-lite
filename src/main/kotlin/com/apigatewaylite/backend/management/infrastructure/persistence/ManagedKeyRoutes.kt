@@ -8,4 +8,5 @@ import java.util.UUID
 interface ManagedKeyRoutes : JpaRepository<ApiKeyRouteJpaEntity, ApiKeyRouteId> {
     fun findByIdApiKeyId(apiKeyId: UUID): List<ApiKeyRouteJpaEntity>
     fun existsByIdRouteId(routeId: UUID): Boolean
+    fun existsByIdApiKeyIdAndIdRouteId(apiKeyId: UUID, routeId: UUID): Boolean
 }
