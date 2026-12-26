@@ -6,6 +6,7 @@ import com.apigatewaylite.backend.management.infrastructure.web.dto.request.Serv
 import com.apigatewaylite.backend.management.infrastructure.web.dto.response.ServiceView
 import com.apigatewaylite.backend.service.domain.model.Service
 import com.apigatewaylite.backend.route.domain.repository.RouteRefreshScheduler
+import com.apigatewaylite.backend.route.infrastructure.TrustedUpstreams
 import com.apigatewaylite.backend.share.ManagementFailure
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -15,7 +16,7 @@ import java.util.UUID
 
 @Component
 class ServiceUseCase(private val services: ManagementServiceRepository, private val routes: ManagementRouteRepository,
-                     private val refresh: RouteRefreshScheduler) {
+                     private val refresh: RouteRefreshScheduler, private val upstreams: TrustedUpstreams) {
     @Transactional(readOnly = true)
     fun list(): List<ServiceView> = services.list().map { it.view() }
 
@@ -62,6 +63,7 @@ class ServiceUseCase(private val services: ManagementServiceRepository, private 
         if (uri.scheme !in setOf("http", "https") || uri.host == null || uri.userInfo != null ||
             uri.query != null || uri.fragment != null || (uri.path.isNotEmpty() && uri.path != "/"))
             throw ManagementFailure(400, "Invalid baseUrl")
+        if (!upstreams.isTrusted(input.baseUrl)) throw ManagementFailure(400, "Upstream address is not trusted")
     }
 
     private fun Service.view() = ServiceView(id, name, baseUrl, enabled, description, createdAt, updatedAt)

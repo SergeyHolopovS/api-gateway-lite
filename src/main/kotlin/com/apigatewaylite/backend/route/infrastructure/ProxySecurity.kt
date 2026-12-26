@@ -34,15 +34,14 @@ import java.net.UnknownHostException
 class ProxySecurity {
     @Bean
     fun proxyExchange(properties: GatewayMvcProperties,
-        @Value("\${gateway.proxy.allowed-cidrs:}") cidrs: String,
+        upstreams: TrustedUpstreams,
         @Value("\${gateway.proxy.connect-timeout-ms:2000}") connectMs: Int,
         @Value("\${gateway.proxy.response-timeout-ms:10000}") responseMs: Int): ProxyExchange {
         require(connectMs > 0 && responseMs > 0)
-        val ranges = cidrs.split(',').map(String::trim).filter(String::isNotEmpty).map(::Cidr)
         val resolver = object : DnsResolver {
             override fun resolve(host: String): Array<InetAddress> {
                 val addresses = InetAddress.getAllByName(host)
-                if (addresses.isEmpty() || addresses.any { address -> ranges.none { it.contains(address) } })
+                if (!upstreams.allows(addresses))
                     throw UnknownHostException("Upstream address is not allowed")
                 return addresses
             }
