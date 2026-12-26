@@ -5,6 +5,7 @@ import java.time.Instant
 import java.util.UUID
 
 interface ManagementLogRepository {
-    fun page(page: Int, size: Int, routeId: UUID?, statusCode: Int?, from: Instant?, to: Instant?): LogPageResult
+    fun page(page: Int, size: Int, routeId: UUID?, statusCode: Int?, from: Instant?, to: Instant?,
+             requestId: String?, method: String?): LogPageResult
     fun list(from: Instant?, to: Instant?): List<RequestLog>
 }

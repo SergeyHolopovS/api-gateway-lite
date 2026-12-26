@@ -1,6 +1,9 @@
 package com.apigatewaylite.backend.management.infrastructure.security
 
 import com.apigatewaylite.backend.share.SecurityProblemWriter
+import com.apigatewaylite.backend.requestlog.infrastructure.RequestLogRecorder
+import com.apigatewaylite.backend.route.infrastructure.RouteSnapshotStore
+import com.apigatewaylite.backend.route.infrastructure.match
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType
 import io.swagger.v3.oas.annotations.security.SecurityScheme
 import jakarta.servlet.FilterChain
@@ -79,12 +82,28 @@ class ManagementSecurity {
 
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
-    fun requestIdFilter() = object : OncePerRequestFilter() {
+    fun requestIdFilter(store: RouteSnapshotStore, recorder: RequestLogRecorder) = object : OncePerRequestFilter() {
         override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
             val id = UUID.randomUUID().toString()
             request.setAttribute("requestId", id)
             response.setHeader("X-Request-Id", id)
-            chain.doFilter(request, response)
+            val path = request.requestURI.removePrefix(request.contextPath)
+            val gatewayRequest = listOf("/management", "/actuator", "/swagger-ui", "/v3/api-docs")
+                .none { path == it || path.startsWith("$it/") } && path != "/swagger-ui.html"
+            val route = if (gatewayRequest) store.match(request) else null
+            val started = System.nanoTime()
+            var failed = false
+            try {
+                chain.doFilter(request, response)
+            } catch (error: Throwable) {
+                failed = true
+                throw error
+            } finally {
+                if (gatewayRequest) {
+                    val elapsed = (System.nanoTime() - started).coerceAtLeast(0) / 1_000_000
+                    recorder.record(id, request.method, route, if (failed && response.status < 400) 500 else response.status, elapsed)
+                }
+            }
         }
     }
 }

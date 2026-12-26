@@ -11,7 +11,7 @@ import java.util.UUID
 @Component
 class FixedWindowRateLimiter(
     private val redis: StringRedisTemplate,
-    @Value("\${gateway.rate-limit.window-seconds:60}") private val windowSeconds: Long,
+    @param:Value("\${gateway.rate-limit.window-seconds:60}") private val windowSeconds: Long,
 ) {
     private val script = DefaultRedisScript<Long>().apply {
         setLocation(ClassPathResource("redis/fixed-window.lua"))

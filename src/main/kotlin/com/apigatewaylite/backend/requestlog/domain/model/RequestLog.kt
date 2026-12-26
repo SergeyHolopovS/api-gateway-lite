@@ -1,6 +1,5 @@
 package com.apigatewaylite.backend.requestlog.domain.model
 
-import com.apigatewaylite.backend.route.domain.model.HttpMethod
 import java.time.Instant
 import java.util.UUID
 
@@ -8,7 +7,7 @@ data class RequestLog(
     val id: UUID,
     val routeId: UUID?,
     val requestId: String,
-    val method: HttpMethod,
+    val method: String,
     val path: String,
     val statusCode: Int,
     val durationMs: Long,
